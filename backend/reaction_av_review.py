@@ -170,7 +170,11 @@ def review(config, source, film, output, persona):
                     text=cap["text"]; size=len(letters(text))
                     if used+size>=cut:
                         i=next(i for i in range(1,len(text)+1) if len(letters(text[:i]))==cut-used)
-                        text=text[:i].rstrip("，、；")+"。"
+                        while i<len(text) and text[i] in "”’」』！？?!":
+                            i+=1
+                        text=text[:i]
+                        if not text.endswith(("！","？","!","?")):
+                            text+="。"
                     captions.append(dict(start=cap["start"],end=min(end,cap["end"]),text=text))
                     used+=size
                 trimmed=wav.with_suffix(".trim.wav")
