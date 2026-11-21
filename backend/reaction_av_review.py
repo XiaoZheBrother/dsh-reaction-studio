@@ -114,8 +114,16 @@ def endpoint(event, wanted, wav, model, ff):
     transcript = "".join(letters(w.word) for w in words)
     anchor = wanted[-5:]
     if len(anchor)<3 or transcript.count(anchor)!=1 or letters(event["text"]).count(anchor)!=1:
-        return None
-    pos = transcript.index(anchor)+len(anchor)
+        # A homophone just before the boundary can spoil the left anchor.
+        # Require a unique match spanning the splice in both transcripts.
+        remaining=letters(event["text"])[len(wanted):]
+        left=wanted[-2:]
+        joined=left+remaining[:3]
+        if len(joined)<5 or transcript.count(joined)!=1 or letters(event["text"]).count(joined)!=1:
+            return None
+        pos=transcript.index(joined)+len(left)
+    else:
+        pos=transcript.index(anchor)+len(anchor)
     count = 0
     for i,w in enumerate(words):
         count += len(letters(w.word))
