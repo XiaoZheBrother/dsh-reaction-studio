@@ -33,3 +33,15 @@ class ContinuityTests(unittest.TestCase):
         self.assertEqual(parse_decision(json.dumps(x))['action'],'pause')
 
 if __name__=='__main__':unittest.main()
+
+class RecordedSpeechClockTests(unittest.TestCase):
+    def test_overlap_uses_recording_and_excludes_paused_original(self):
+        from reaction_continuity import own_space
+        overlay=dict(wall=4,cursor=4,action='speak',text='甲',estimated_seconds=1,audio_seconds=7.5)
+        paused=dict(wall=18,cursor=18,action='pause',text='乙',estimated_seconds=5,audio_seconds=2.0)
+        mid=own_space([overlay],10)
+        self.assertEqual(mid['currently_speaking'][0]['remaining'],1.5)
+        self.assertEqual(mid['recent'][0]['duration_basis'],'measured_audio')
+        after=own_space([overlay,paused],20)
+        self.assertFalse(after['currently_speaking'])
+        self.assertEqual(after['source_intervals_with_own_voice'],[{'start':4,'end':11.5}])

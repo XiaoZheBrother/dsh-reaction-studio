@@ -3,6 +3,7 @@
 Produces the same speech/performance timeline consumed by the fixed-step renderer.
 Only this production directory is written; persona and formal memory stay read-only.
 """
+import shutil
 import argparse, asyncio, base64, hashlib, json, math, os, subprocess, time
 from pathlib import Path
 import edge_tts, imageio_ffmpeg
@@ -71,6 +72,9 @@ async def main(args):
     ff=imageio_ffmpeg.get_ffmpeg_exe(); frames=args.output/'observed-frames'
     signature={'video':str(args.video.resolve()),'size':args.video.stat().st_size,'seconds':args.seconds,'step':args.step,'pacing_version':2}
     deferred_voice=getattr(args,'deferred_voice',False)
+    voice_path=getattr(args,'viewing_voice',None)
+    voice=json.loads(voice_path.read_text('utf8')) if voice_path else None
+    if voice:signature['viewing_voice_sha256']=hashlib.sha256(voice_path.read_bytes()).hexdigest()
     version=int(os.environ.get('FEIYU_REACTION_INTERACTION_VERSION','3'))
     v4=version>=4;v5=version>=5
     if v4:signature['interaction_version']=version
@@ -114,6 +118,8 @@ async def main(args):
         gate=system[0]['content']+'\n'+PUBLIC_PROMPT+'\n'+PERFORMANCE_PROMPT
     elif v4 and hearing is not None:
         gate=gate.replace('没有原声音频输入，不臆测音色。','有带时间戳的机器听觉证据；声音簇归属和叙事人物关系是不同判断。')
+    speaking_turn='私下可以留住多个想法。边看边说时只说当下最想分享的一个完整意思，余下的等看到新内容再自己决定；想展开可以暂停，也可以只用表情。'
+    gate+='\n'+speaking_turn
     async def complete(messages, structured=False, stage=None):
         engine.stage=stage or ('observation' if structured else 'decision')
         engine.source_cursor=cursor
@@ -258,13 +264,27 @@ async def main(args):
                     content=[{'type':'text','text':json.dumps(expression_context(state,event,speech_awareness(past,output_at)),ensure_ascii=False)}]
                 if hearing is not None:
                     expression=expression.replace('没有原声音频输入，不臆测音色。','听觉证据来自带时间戳的机器转写和声纹候选，不能把不确定的角色归属说成事实。')
-                text=await complete(prefixed([{'role':'system','content':expression},{'role':'user','content':content if v4 else content+[{'type':'text','text':json.dumps({'your_intent':event},ensure_ascii=False)}]}]),stage='expression')
+                text=await complete(prefixed([{'role':'system','content':expression+'\n'+speaking_turn},{'role':'user','content':content if v4 else content+[{'type':'text','text':json.dumps({'your_intent':event},ensure_ascii=False)}]}]),stage='expression')
                 if not text.strip():raise ValueError('Empty chosen speech')
                 event['text']=text
             state['inflight']=event;checkpoint_now()
         # Older checkpoints may predate optional-field normalization. Preserve
         # any explicit pause; omission has always meant overlay in the parser.
         event.setdefault('delivery','overlay')
+        if voice and event.get('text') and not event.get('pacing_final'):
+            from reaction_voice import prepare_voice
+            async def choose_voice(prompt,context,parser):
+                raw=await complete(prefixed([{'role':'system','content':system[0]['content']+'\n'+prompt},
+                    {'role':'user','content':json.dumps(context,ensure_ascii=False)}]),stage='voice_delivery')
+                return parser(raw)
+            recording=await prepare_voice(event['text'],voice,args.output.parent/'voice-cache',choose_voice,
+                {'source_seconds':cursor,'your_intent':event.get('reason','')})
+            dest=args.output/f"voice-{event['id']}.wav"
+            shutil.copyfile(recording['path'],dest)
+            choice='pause' if event['delivery']=='pause' else 'keep'
+            event.update(audio='/audio/'+dest.name,captions=recording['subtitles'],duration=recording['duration'],
+                         audio_sha256=recording['sha256'],pacing_final=True,
+                         pacing_reviews=[{'duration':recording['duration'],'estimated':False,'decision':{'choice':choice,'reason':event.get('reason','')}}])
         if deferred_voice and event.get('text') and not event.get('pacing_final'):
             # Provisional occupancy is not a speech quota. The actor revisits measured timing after synthesis.
             duration=max(.5,len(event['text'])/5)
@@ -380,6 +400,7 @@ if __name__=='__main__':
     p.add_argument('--home',type=Path,required=True);p.add_argument('--persona',type=Path,required=True)
     p.add_argument('--seconds',type=float,default=1420);p.add_argument('--step',type=float,default=2)
     p.add_argument('--hearing',type=Path)
+    p.add_argument('--viewing-voice',type=Path)
     p.add_argument('--deferred-voice',action='store_true')
     a=p.parse_args()
     if not 0<a.seconds<=14400 or not .25<=a.step<=10:p.error('Invalid viewing bounds')

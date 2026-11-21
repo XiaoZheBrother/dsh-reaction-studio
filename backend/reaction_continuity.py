@@ -50,11 +50,13 @@ def own_space(events,wall):
     rows=[]
     for e in events:
         if e['action'] not in ('speak','pause'):continue
-        start=e['wall'];duration=e['estimated_seconds'];elapsed=max(0,min(duration,wall-start))
-        rows.append({'text':e['text'],'start':start,'duration':duration,'duration_basis':'estimate_from_confirmed_voice_not_synthesized',
+        start=e['wall'];duration=e['audio_seconds'] if 'audio_seconds' in e else e['estimated_seconds'];elapsed=max(0,min(duration,wall-start))
+        rows.append({'text':e['text'],'start':start,'duration':duration,'duration_basis':'measured_audio' if 'audio_seconds' in e else 'estimate_from_confirmed_voice_not_synthesized',
                      'elapsed':elapsed,'remaining':max(0,start+duration-wall),'finished_ago':max(0,wall-start-duration)})
-    return {'recent':rows[-8:],'currently_speaking':[r for r in rows if r['remaining']>0],
-            'note':'Decision-only rehearsal: these are planned utterances, not audio actually played.'}
+    overlaps=[{'start':e['cursor'],'end':e['cursor']+e['audio_seconds']} for e in events
+              if e['action']=='speak' and 'audio_seconds' in e]
+    return {'source_intervals_with_own_voice':overlaps[-8:],'recent':rows[-8:],'currently_speaking':[r for r in rows if r['remaining']>0],
+            'note':'duration_basis identifies measured or estimated timing. Source overlap means dialogue may have been harder to hear.'}
 
 def decision_context(understanding,audio,own,attention,cursor):
     return {'viewed_through':cursor,'story':understanding['story'],'cast':copy.deepcopy(understanding['cast']),

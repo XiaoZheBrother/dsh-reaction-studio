@@ -86,7 +86,7 @@ async def main(args):
             return web.json_response({'settings':config,'expressions':expressions,'modelFile':args.model_file})
     async def audio(request):
         name=request.match_info['name']
-        if not re.fullmatch(r'voice-\d+(?:-r\d+)?\.mp3',name):raise web.HTTPNotFound()
+        if not re.fullmatch(r'voice-\d+(?:-r\d+)?\.(?:mp3|wav)',name):raise web.HTTPNotFound()
         return web.FileResponse((args.replay or args.output)/name)
     async def saved(request):
         authorized(request)

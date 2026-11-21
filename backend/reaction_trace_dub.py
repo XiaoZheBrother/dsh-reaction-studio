@@ -78,6 +78,8 @@ async def main(a):
             engine.source_cursor=event['cursor'];engine.stage='voice_delivery'
             context={'source_seconds':event['cursor'],'your_chosen_reaction':event['text'],'your_intent':event['reason']}
             prepared=await prepare_voice(event['text'],settings,a.output.parent/'voice-cache',ask,context)
+            if event.get('audio_sha256') and event['audio_sha256']!=prepared['sha256']:
+                raise ValueError('Export audio differs from the recording used for the viewing decision')
             actual=prepared['duration'];remaining=max(0,voice_until-at)
             receipt=a.output/f'playback-{index}.json'
             mode={'policy':PLAYBACK_POLICY,'mode':'pause' if event['action']=='pause' else 'overlay',

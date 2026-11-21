@@ -72,12 +72,18 @@ def produce(job):
             hearing_file=str(root/'hearing.json') if job.get('hearing_python') else job.get('hearing')
             hearing_args=['--hearing',hearing_file] if hearing_file else []
             voice=job.get('voice_studio')
-            run('reaction_episode.py',common+['--output',root/'viewing','--step',job.get('step',2)]+hearing_args+(['--deferred-voice'] if voice else []))
+            measured=bool(voice and voice.get('profile') and not voice.get('timing_plan'))
+            previous=root/'viewing'/'viewing-state.json'
+            if previous.exists() and json.loads(previous.read_text('utf8'))['input'].get('voice_stage')=='deferred-v1':
+                measured=False
+            voice_file=root/'voice-settings.json'
+            if voice:save(voice_file,voice)
+            voice_args=['--viewing-voice',voice_file] if measured else ['--deferred-voice'] if voice else []
+            run('reaction_episode.py',common+['--output',root/'viewing','--step',job.get('step',2)]+hearing_args+voice_args)
             final_viewing=root/'viewing'
-            if voice:
+            if voice and not measured:
                 phase('dubbing')
                 final_viewing=root/'dubbed'
-                voice_file=root/'voice-settings.json';save(voice_file,voice)
                 run('reaction_dub.py',['--viewing',root/'viewing','--output',final_viewing,'--home',job['home'],'--persona',job['persona'],
                     '--studio-config',voice['config'],'--studio-backend',voice['backend'],'--audio-python',voice['python'],'--reference',voice.get('reference','voice-reference')]+(['--voice-settings',voice_file] if voice.get('profile') else [])+(['--timing-plan',voice['timing_plan']] if voice.get('timing_plan') else []))
             phase('rendering')
