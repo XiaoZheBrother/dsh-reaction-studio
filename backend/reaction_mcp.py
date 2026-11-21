@@ -66,6 +66,8 @@ class ReactionJobs:
         job.update(jingyu_url=self.config.get('jingyu_url','http://127.0.0.1:61949'),model_file=self.config.get('model_file','大肥鱼.model3.json'))
         if self.config.get('hearing_python'):
             job.update(hearing_python=self.config['hearing_python'],hearing_models=self.config['hearing_models'])
+        if self.config.get('audition'):
+            job['audition']=self.config['audition']
         if material.get('hearing'):
             job.pop('hearing_python',None);job.pop('hearing_models',None);job['hearing']=material['hearing']
         if self.config.get('voice_studio'):

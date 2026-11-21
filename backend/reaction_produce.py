@@ -86,6 +86,23 @@ def produce(job):
                 final_viewing=root/'dubbed'
                 run('reaction_dub.py',['--viewing',root/'viewing','--output',final_viewing,'--home',job['home'],'--persona',job['persona'],
                     '--studio-config',voice['config'],'--studio-backend',voice['backend'],'--audio-python',voice['python'],'--reference',voice.get('reference','voice-reference')]+(['--voice-settings',voice_file] if voice.get('profile') else [])+(['--timing-plan',voice['timing_plan']] if voice.get('timing_plan') else []))
+            if job.get('audition'):
+                phase('audition')
+                rehearsal=root/'rehearsal'
+                revised=root/'reviewed'
+                if not revised.exists():
+                    if not (rehearsal/'render-report.json').exists():
+                        run('reaction_clock.py',common+avatar+['--output',rehearsal,'--replay',final_viewing,
+                            '--offline','--follow','--speed',1,'--hardware-renderer','--chromium',job['chromium'],
+                            '--port',job.get('port',3111),'--speech-gain',job.get('speech_gain',1.0 if voice else 1.4)])
+                    cfg=root/'audition-settings.json'
+                    save(cfg,job['audition'])
+                    from live_pilot_chat import generator
+                    _,prefix,_=generator.load_context(Path(job['home']),Path(job['persona']),scene='reaction_offline')
+                    subprocess.run([job['audition']['python'],str(backend/'reaction_av_review.py'),
+                        '--config',str(cfg),'--source',str(final_viewing),'--film',str(rehearsal/'大肥鱼陪看-第一季01完整版.mp4'),
+                        '--output',str(revised),'--persona',job['persona'],'--prefix',prefix.get('prefix','') if prefix.get('enabled') else ''],check=True)
+                final_viewing=revised
             phase('rendering')
             # A completed render is reusable; partial renders resume from frames.
             report_path=root/'render'/'render-report.json'
