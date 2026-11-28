@@ -104,3 +104,7 @@ python -m venv .venv
 ## 本次更新
 
 统一离线上下文预算与分阶段用量记录，改进多行字幕、片尾感想和配音时间轴；新增可显式运行的连续剧情与归属证据流程。主对话工具不会自动切换到实验流程，IndexTTS2 仍需另配本地音频模块。入口、配置及限制见[连续陪看说明](docs/continuous-viewing.md)。
+
+### 陪看后的回听
+
+离线制作可依据试读语音的实际时长对齐后续片段；配置本机音视频推理服务后，可用 backend/reaction_av_review.py 回听混合了原声与配音的预览，由角色决定保留整句或提前收口。可用 `python backend/reaction_av_review.py --help` 查看参数。
