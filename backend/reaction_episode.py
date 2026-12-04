@@ -99,7 +99,15 @@ async def main(args):
                         '-vf','fps=4,scale=960:540','-q:v','3',str(frames/'%06d.jpg')],check=True)
         save(frames/'complete.json',signature)
     system,prefix,key=generator.load_context(args.home,args.persona,scene='reaction_offline')
-    engine=Reactor(args.home,args.persona,max_calls=2400)
+    actor_type = Reactor
+    if os.environ.get('DSH_REACTION_VIEWER') == '1':
+        from reaction_episode_relations import bind_graph
+        from reaction_viewer_perspective import attach
+        class EpisodeViewer(Reactor):
+            complete = bind_graph(Reactor.complete)
+        attach(EpisodeViewer,{'persona':system[0]['content']})
+        actor_type = EpisodeViewer
+    engine=actor_type(args.home,args.persona,max_calls=2400)
     engine.calls=state['calls'];engine.usage=state['usage']
     engine.context_budget=36000;engine.usage_log=args.output/'model-usage.jsonl'
     gate=system[0]['content']+'\n'+INTENT_PROMPT[INTENT_PROMPT.index('这一步只作内部选择'):]
@@ -190,7 +198,7 @@ async def main(args):
                         save(args.output/f'observation-format-{len(past)}-{attempt}.json',{'cursor':cursor,'raw':observed,'error':str(error)})
                         if attempt == 2:raise
                         observation_content.append({'type':'text','text':json.dumps({'invalid_previous_output':observed,'validation_error':str(error),'instruction':'修正输出格式和字段枚举，保持证据边界，不增加新事实。updates.kind只能是entity/relation/event/question/expectation，status只能是tentative/confirmed/revised/rejected/open/resolved。返回完整观察JSON。'},ensure_ascii=False)})
-                signal = turn_signal(observation,state.get('considered_units',[]))
+                signal = getattr(engine,"turn_signal",turn_signal)(observation,state.get('considered_units',[]))
                 content.append({'type':'text','text':json.dumps({'accumulated_observation':observation,'hearing':recent_cues,
                     'speech_awareness':speech_awareness(past,output_at),
                     'since_last_deliberation':[e.get('observation') for e in past if e['cursor']>state.get('last_deliberation_at',0)][-20:]},ensure_ascii=False)})
@@ -368,9 +376,9 @@ async def main(args):
         if event.get('observation'):
             state['observation_unit']=event['observation']
             for attribution in event['observation'].get('attributions',[]):
-                voice = attribution.get('voice_candidate')
-                if voice:
-                    history=state.setdefault('speaker_hypotheses',{}).setdefault(voice,[])
+                speaker_cluster = attribution.get('voice_candidate')
+                if speaker_cluster:
+                    history=state.setdefault('speaker_hypotheses',{}).setdefault(speaker_cluster,[])
                     record={'at':cursor,**attribution}
                     if not history or any(history[-1].get(k)!=record.get(k) for k in ('cue_id','character','confidence','reason')):
                         history.append(record)

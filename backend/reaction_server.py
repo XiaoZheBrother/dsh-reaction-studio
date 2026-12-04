@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import math
+import os
 import secrets
 import threading
 import time
@@ -132,6 +133,16 @@ class Reactor:
         limit = getattr(self,'request_output_limit',None) or (self.output_limit if structured else 1800)
         if self.context_budget:
             messages,budget = pack_messages(messages, budget=self.context_budget, output_reserve=limit)
+        checkpoint=os.environ.get('DSH_REACTION_TERRA_SESSION')
+        if checkpoint:
+            from reaction_terra import complete_turn
+            reply,tokens=await asyncio.to_thread(complete_turn,Path(checkpoint),messages,structured)
+            self.usage+=tokens or 0
+            if self.usage_log:
+                with Path(self.usage_log).open('a',encoding='utf8') as log:
+                    log.write(json.dumps(dict(provider='terra',stage=self.stage,source=self.source_cursor,
+                        usage={'total_tokens':tokens},budget=budget))+'\n')
+            return reply,0
         request = {'model':'deepseek-flash', 'thinking':{'type':'disabled' if structured else 'enabled'}, 'reasoning_effort':'low',
                    'max_tokens':limit, 'messages':messages}
         if structured:
