@@ -24,11 +24,13 @@ class ReactionJobs:
     def folder(self,job_id):
         if not isinstance(job_id,str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}',job_id):raise ValueError('Invalid job id')
         path=self.root/job_id
-        if path.resolve().parent!=self.root:raise ValueError('Job path escaped root')
+        if path.resolve()!=path or path.resolve().parent!=self.root:raise ValueError('Job path escaped root')
         return path
 
     def active(self,path):
         if not path.exists():return False
+        from reaction_followup import busy
+        if busy(path):return True
         try:
             with exclusive_job(path/'.production.lock'):pass
         except RuntimeError:return True
@@ -61,6 +63,9 @@ class ReactionJobs:
             job['live_backend']=str(Path(shared.origin).parent)
         job.update(video=material['path'],output=str(path),seconds=seconds,step=2,port=self.config.get('port',3113),afterword=afterword)
         if self.config.get('interaction_version')==4:job['interaction_version']=4
+        if self.config.get('provider','dsh') not in ('terra','dsh'):raise ValueError('Unknown reaction provider')
+        if type(self.config.get('viewer_perspective',False)) is not bool:raise ValueError('Expected viewer_perspective boolean')
+        job.update(provider=self.config.get('provider','dsh'),viewer_perspective=self.config.get('viewer_perspective',False))
         job.update(episode_label=material['title'],character_name=self.config.get('character_name','大肥鱼'))
         job.update(model_dir=self.config.get('model_dir'),cubism_core=self.config.get('cubism_core'))
         job.update(jingyu_url=self.config.get('jingyu_url','http://127.0.0.1:61949'),model_file=self.config.get('model_file','大肥鱼.model3.json'))
@@ -126,7 +131,13 @@ class ReactionJobs:
         launch=path/'launch.json'
         if running and launch.exists() and (not (path/'production.json').exists() or (path/'production.json').stat().st_mtime<json.loads(launch.read_text(encoding='utf-8'))['at']):phase='starting'
         if not running and phase not in ('complete','failed'):phase='interrupted'
-        final_path=path/'dubbed'/'viewing-state.json'
+        final_path=path/'reviewed'/'viewing-state.json'
+        if not final_path.is_file():final_path=path/'dubbed'/'viewing-state.json'
+        audition=path/'reviewed'/'audition-decisions.json'
+        unresolved=None
+        if audition.exists():
+            from reaction_followup import issues
+            unresolved=issues(path)['unresolved']
         final=json.loads(final_path.read_text('utf-8')) if final_path.exists() else viewed
         review_path=path/'review.json'
         review=json.loads(review_path.read_text('utf-8')) if phase=='complete' and review_path.exists() else None
@@ -134,14 +145,29 @@ class ReactionJobs:
         pending=[json.loads(p.read_text(encoding='utf-8')) for p in (path/'controls').glob('*.json')]
         from reaction_usage import usage_report
         return {'job_id':job_id,'phase':phase,'running':running,'viewed_seconds':viewed.get('cursor',0),'source_seconds':job['seconds'],
-                'model_usage':usage_report(path),
+                'model_usage':usage_report(path),'provider':job.get('provider','dsh'),
                 'speech_count':len(final.get('playbacks',[])),'pause_count':len(final.get('pauses',[])),
-                'human_review_required':True,'review':review,'voice_profile':job.get('voice_studio',{}).get('profile',{}).get('id'),
+                'human_review_required':True,'review':review,'unresolved_listening':unresolved,'voice_profile':job.get('voice_studio',{}).get('profile',{}).get('id'),
                 'observation_mode':'audiovisual_event_units' if viewed.get('input',{}).get('attention_version')==3 else 'legacy',
                 'deliberations':sum(bool(e.get('deliberated')) for e in viewed.get('events',[])),
                 'video':manifest.get('video') if phase=='complete' else None,'error':manifest.get('error') if phase=='failed' else None,
                 'pending_controls':[{'id':p['id'],'action':p['action'],'status':'queued' if phase in ('starting','viewing','interrupted') else 'not_applied'} for p in pending if p['id'] not in consumed],
                 'controls':[{'id':e['control_id'],'source':e['cursor'],'tool_result':e.get('replay_tool_result') or e.get('tool_result')} for e in viewed.get('events',[]) if e.get('control_id')]}
+
+    def review_issues(self,job_id):
+        from reaction_followup import issues
+        path=self.folder(job_id)
+        if not (path/'job.json').is_file():raise ValueError('Unknown job')
+        return issues(path)
+
+    def review_line(self,job_id,event_id,operation,take=''):
+        from reaction_followup import enqueue
+        with self.lock,exclusive_job(self.root/'.manager.lock'):
+            path=self.folder(job_id)
+            if self.status(job_id)['phase']!='complete':raise ValueError('Finish production before revising')
+            if any(self.active(folder) for folder in self.root.iterdir() if folder.is_dir()):
+                raise ValueError('Another worker is active')
+            return enqueue(path,event_id,operation,take)
 
     def observation(self,job_id):
         path=self.folder(job_id)/'viewing'/'viewing-state.json'
@@ -196,6 +222,16 @@ def register_reaction_tools(mcp,config_path):
     def reaction_replay(job_id:str,seconds:float=5) -> str:
         """要求陪看者回看最近1至10秒已看内容，确认人物/字幕；不提前看剧情，不把回看重复插入成片。"""
         return json.dumps(jobs.control(job_id,'replay',seconds=seconds),ensure_ascii=False)
+
+    @mcp.tool()
+    def reaction_review_issues(job_id:str) -> str:
+        """查回听没按原意截断的发言、候选、进度、再次回听结果和独立回放版本。"""
+        return json.dumps(jobs.review_issues(job_id),ensure_ascii=False)
+
+    @mcp.tool()
+    def reaction_review_line(job_id:str,event_id:int,operation:str,take:str="") -> str:
+        """用 realign 核对停顿，redub 沿用原语气重念，listen 带 take 再听，select 选回听通过的 take 并建立回放副本，keep 留原句。异步，用 review_issues 查询。不会覆盖原片。"""
+        return json.dumps(jobs.review_line(job_id,event_id,operation,take),ensure_ascii=False)
 
     return jobs
 

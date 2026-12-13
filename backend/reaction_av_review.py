@@ -65,7 +65,7 @@ def audition(url, ff, film, event, persona):
             parts.append({"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+base64.b64encode(jpg).decode()}})
     sound = media(start, ["-t", str(at-start+duration), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "-"])
     parts.append({"type":"input_audio","input_audio":{"format":"wav","data":base64.b64encode(sound).decode()}})
-    parts.append({"type":"text","text":"这是你刚才的陪看试读，画面按时间排列。结合实际声音、画面和自己的感受，决定让观众听到什么。整句保留和在自己选的位置收口都可以。只输出你决定让观众听到的逐字原文，从第一个字写到最后一个字，不加说明。原话："+event["text"]})
+    parts.append({"type":"text","text":"这是你的陪看试读。按时间排列的是影片画面，音轨里有影片原声和你自己的试读，附文是你自己的口播记录，没有观众留言。结合实际声音、画面和自己的感受，决定让观众听到什么。整句保留和在自己选的位置收口都可以。只输出你决定让观众听到的逐字原文，从第一个字写到最后一个字，不加说明。原话："+event["text"]})
     body = {"messages":[{"role":"system","content":persona},{"role":"user","content":parts}],
             "temperature":.35,"seed":17,"max_tokens":550,"chat_template_kwargs":{"enable_thinking":False}}
     req = urllib.request.Request(url+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"})

@@ -1,7 +1,7 @@
 """Confirmed voice presets, cached preparation and B-audition loudness treatment."""
-import hashlib,json,math,os,subprocess,sys
+import hashlib,json,math,os,subprocess,sys,uuid
 from pathlib import Path
-from reaction_episode import save
+from reaction_job_control import write_json as save
 
 def identity(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -45,8 +45,13 @@ async def prepare_voice(text,settings,root,ask,context):
     project='voice-'+key[:24];work=Path(config['workspace'])/project
     request={'text':text,'reference_asset':settings.get('reference','voice-reference'),'emotion_vector':preset['emotion_vector']}
     (work/'jobs').mkdir(parents=True,exist_ok=True);save(work/'jobs'/'prepare.json',request)
-    subprocess.run([settings['python'],str(Path(settings['backend'])/'audio_worker.py'),'--config',str(config_path),'--project',project,'--job','prepare'],check=True,
-        env={**os.environ,'PYTHONUTF8':'1'},creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    log=folder/f'prepare-{uuid.uuid4().hex}.log'
+    with log.open('xb') as out:
+        worker=subprocess.run([settings['python'],str(Path(settings['backend'])/'audio_worker.py'),'--config',str(config_path),'--project',project,'--job','prepare'],
+            env={**os.environ,'PYTHONUTF8':'1'},stdout=out,stderr=subprocess.STDOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    if worker.returncode:
+        raise RuntimeError(f'Voice verification failed. Source audio retained. See {log}')
     prepared=json.loads((work/'prepared.json').read_text('utf-8'))
     source=Path(config['workspace'])/'generated'/(prepared['audio']+'.wav')
     import imageio_ffmpeg

@@ -43,6 +43,8 @@ DSH 插件配置示意：
 | `reaction_observation` | `{"job_id":"episode01-preview"}` | 读取已看部分的理解与近期发言 |
 | `reaction_pause_analysis` | `{"job_id":"episode01-preview","topic":"这里的人物关系需要再理一理"}` | 由 Agent 决定是否暂停讨论 |
 | `reaction_replay` | `{"job_id":"episode01-preview","seconds":5}` | 回看最近已看到的 1–10 秒 |
+| `reaction_review_issues` | `{"job_id":"episode01-preview"}` | 读取上一次处理、未收口原因和可再次回听的 take |
+| `reaction_review_line` | `{"job_id":"episode01-preview","event_id":3,"operation":"realign"}` | 完成后可用 redub 重念，传入 take 用 listen 回听。通过后可选 select 建立副本，keep 沿用原句 |
 
 只有 catalog 里确有 `episode01` 才能使用上述示例。`seconds: 0` 表示完整授权片段，`afterword: true` 增加片尾感想；不得超过素材授权时长。恢复使用同一 job_id 和原设置，改变裁切或片尾设置要新建任务 ID。不要并行启动多个制作任务。
 
@@ -53,6 +55,12 @@ DSH 插件配置示意：
 ```
 
 只有 `phase: complete` 且存在有效成片路径才可交付成片；还需播放核验画面、声音和字幕。`starting`、`viewing`、排队回执不代表完成。失败时查看 `error` 和任务目录日志，不改名重复启动来掩盖失败。暂停/回看请求须检查 status 的执行回执，不能只凭已排队宣称已执行。
+
+## 回听副本的使用
+
+等待 `reaction_review_issues` 中的 `last_request` 到达终态。操作返回只说明请求状态。先确认这一行选择了哪一版，最后读取顶层 `replay`。只有它指向的独立目录经过本次核验。原始回听结论被撤销、音频或播放表变化、旧副本损坏时，重新检查待处理项，不能继续拿历史路径合成。`unresolved` 只统计当前能读到的待处理行，缺少原始记录时即便为零也不能当作一次成功复核。
+
+如 `realign` 没有找到可靠切口，可以决定保留原句或 `redub`。重念使用同一声线和原来的语气预设。对齐和重念都要带候选编号执行 `listen`，看完实际片段并听过声音以后，才能用 `select`。任何阶段都可以用 `keep` 取回原来的完整句。不要为追求数量强行改短。
 
 ## 运行与能力边界
 
