@@ -13,9 +13,9 @@ A DeepSeek Harness (DSH) plugin for offline video reaction: chronological audiov
 
 ## 环境与安装
 
-当前 0.1.0-alpha.3 开发预览。需要 DSH 0.2.1-rc.5 或实际验证兼容的版本、Node.js 22.19+、Python 3.11+、Chromium，以及自行提供的 Live2D 模型、Cubism Core 和授权视频。
+当前 0.1.0-alpha.6 开发预览。需要 DSH 0.2.1-rc.5 或实际验证兼容的版本、Node.js 22.19+、Python 3.11+、Chromium，以及自行提供的 Live2D 模型、Cubism Core 和授权视频。
 
-先安装 `dsh-live-studio` 0.2.0-alpha.3，再安装本插件；使用各仓库 Release 的 tgz，或分别在源码目录执行 `npm pack`：
+先安装 `dsh-live-studio` 0.2.0-alpha.5，再安装本插件；使用各仓库 Release 的 tgz，或分别在源码目录执行 `npm pack`：
 
 ```powershell
 $env:DSH_HOME = 'D:/my-agent-data'
@@ -23,7 +23,7 @@ dsh plugin --profile web add '<dsh-live-studio tgz 绝对路径>'
 dsh plugin --profile web add '<dsh-reaction-studio tgz 绝对路径>'
 ```
 
-Python 依赖按 [README](../README.md#安装) 安装。复制 [完整配置示例](../examples/config.json) 到自己的数据目录，填写 home、persona、Python、Chromium、模型路径和 `materials` 白名单。每个素材有唯一 ID、文件路径和允许观看的最大秒数。不要把影片、密钥和模型放进插件仓库。
+Python 依赖按 [环境配置](setup.md#准备环境) 安装。复制 [完整配置示例](../examples/config.json) 到自己的数据目录，填写 home、persona、Python、Chromium、模型路径和 `materials` 白名单。每个素材有唯一 ID、文件路径和允许观看的最大秒数。不要把影片、密钥和模型放进插件仓库。
 
 DSH 插件配置示意：
 
