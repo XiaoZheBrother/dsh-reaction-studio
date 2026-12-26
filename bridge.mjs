@@ -8,7 +8,7 @@ export const actions = new Set(['catalog','start','status','observation','pause_
 export function invoke(config, action, args = {}) {
   if (!actions.has(action)) throw Error('Unsupported reaction tool')
   if (!config.python || !isAbsolute(config.configPath)) throw Error('请配置 python 与 configPath 绝对路径')
-  const live = join(dirname(require.resolve('dsh-live-studio/package.json')), 'backend')
+  const live = join(dirname(require.resolve('@xiaozhebrother/dsh-live-studio/package.json')), 'backend')
   return new Promise((resolve, reject) => {
     const child = spawn(config.python, ['-u', fileURLToPath(new URL('./backend/plugin_rpc.py', import.meta.url)), '--config', config.configPath], {
       windowsHide: true, shell: false,

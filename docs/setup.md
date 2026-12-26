@@ -2,14 +2,14 @@
 
 ## 准备环境
 
-需要 DSH 0.2.1-rc.5 或兼容版本、Node.js 22.19+、Python 3.11+、Chromium，以及自行准备的 Live2D 模型和 Cubism Core。先安装配套 [dsh-live-studio](https://github.com/XiaoZheBrother/dsh-live-studio) **0.2.0-alpha.5**，它提供人设/记忆/前缀读取与 Live2D 公共组件。只做陪看时不用启用直播服务。
+需要 DSH 0.2.1-rc.5 或兼容版本、Node.js 22.19+、Python 3.11+、Chromium，以及自行准备的 Live2D 模型和 Cubism Core。先安装配套 [dsh-live-studio](https://github.com/XiaoZheBrother/dsh-live-studio) **0.2.0-alpha.7**，它提供人设/记忆/前缀读取与 Live2D 公共组件。只做陪看时不用启用直播服务。
 
-在同一个 DSH home / profile 中安装两个仓库的 Release tgz，先直播插件、后本插件：
+在同一个 DSH home / profile 中安装两个 npm 包，先直播插件、后本插件：
 
 ```powershell
 $env:DSH_HOME = 'D:\my-agent-data'
-dsh plugin --profile web add '<dsh-live-studio tgz 的绝对路径>'
-dsh plugin --profile web add '<dsh-reaction-studio tgz 的绝对路径>'
+dsh plugin --profile web add "@xiaozhebrother/dsh-live-studio@0.2.0-alpha.7"
+dsh plugin --profile web add "@xiaozhebrother/dsh-reaction-studio@0.1.0-alpha.7"
 ```
 
 升级沿用已有数据目录。以下示例在插件目录运行，虚拟环境放在安装目录外。使用已有 Python 环境时请复用它。
